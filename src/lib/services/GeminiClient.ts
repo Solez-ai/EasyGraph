@@ -117,6 +117,7 @@ export const GeminiClient = {
     sampleRows: Array<Record<string, unknown>>;
     prompt: string;
     options?: GenerateOptions;
+    answers?: Record<string, unknown>;
   }): Promise<AIResponse> {
     const apiKey = await StorageManager.get<string>("eg_v1_apiKey");
     if (!apiKey) {
@@ -148,6 +149,7 @@ export const GeminiClient = {
                   preferredTypes: params.options?.preferredTypes ?? null,
                   style: params.options?.style ?? null,
                   audience: params.options?.audience ?? null,
+                  answers: params.answers ?? null,
                 },
                 expectedSchema: "AIResponse",
               }),

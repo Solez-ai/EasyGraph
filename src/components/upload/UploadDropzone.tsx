@@ -9,7 +9,11 @@ import { ParseService, type ParseResult } from "@/lib/services/ParseService";
 
 type Stage = "idle" | "uploading" | "parsing" | "detecting" | "validating" | "done" | "error";
 
-export default function UploadDropzone() {
+export default function UploadDropzone({
+  onParsed,
+}: {
+  onParsed?: (result: ParseResult) => void;
+}) {
   const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Pick<ParseResult["meta"], "format" | "rowCount" | "columnCount"> | null>(null);
@@ -32,7 +36,7 @@ export default function UploadDropzone() {
         columnCount: result.meta.columnCount,
       });
       setStage("done");
-      // TODO: Navigate to new project workspace with parsed data persisted.
+      onParsed?.(result);
     } catch (e) {
       setStage("error");
       setError("Failed to process file.");
@@ -124,12 +128,23 @@ export default function UploadDropzone() {
                 if (!pasteValue.trim()) return;
                 try {
                   setStage("parsing");
-                  await wait(250);
-                  setStage("detecting");
-                  await wait(250);
-                  setStage("validating");
-                  await wait(250);
+                  // Try to sniff JSON vs CSV quickly; use JSON first
+                  let fmt: "json" | "csv" = "json";
+                  const trimmed = pasteValue.trim();
+                  if (!(trimmed.startsWith("{") || trimmed.startsWith("["))) {
+                    fmt = "csv";
+                  }
+                  const result =
+                    fmt === "json"
+                      ? await ParseService.parseText(trimmed, "json", (s) => setStage(s as Stage))
+                      : await ParseService.parseText(trimmed, "csv", (s) => setStage(s as Stage));
+                  setPreview({
+                    format: result.meta.format,
+                    rowCount: result.meta.rowCount,
+                    columnCount: result.meta.columnCount,
+                  });
                   setStage("done");
+                  onParsed?.(result);
                 } catch {
                   setStage("error");
                   setError("Failed to process pasted data.");

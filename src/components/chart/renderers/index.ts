@@ -22,6 +22,7 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
     const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
     const xKey = config.mappings.x!;
     const yKey = config.mappings.y as string;
+    const accent = String((config.options as any)?.accent ?? "#2563EB");
     const x = d3
       .scaleBand()
       .domain(data.map((d) => String(d[xKey])))
@@ -42,7 +43,7 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
       .attr("y", (d) => y(Number(d[yKey]) || 0))
       .attr("width", x.bandwidth())
       .attr("height", (d) => innerH - y(Number(d[yKey]) || 0))
-      .attr("fill", "#2563EB");
+      .attr("fill", accent);
     bars.append("title").text((d) => `${String(d[xKey])}: ${Number(d[yKey]) || 0}`);
   },
   line(svg, data, config, size) {
@@ -65,11 +66,12 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
       .range([innerH, 0]);
     g.append("g").attr("transform", `translate(0,${innerH})`).call(d3.axisBottom(x));
     g.append("g").call(d3.axisLeft(y));
+    const accent = String((config.options as any)?.accent ?? "#2563EB");
     const line = d3
       .line<Record<string, unknown>>()
       .x((d) => x(parseDate(d[xKey])))
       .y((d) => y(Number(d[yKey]) || 0));
-    g.append("path").datum(data).attr("fill", "none").attr("stroke", "#2563EB").attr("stroke-width", 2).attr("d", line);
+    g.append("path").datum(data).attr("fill", "none").attr("stroke", accent).attr("stroke-width", 2).attr("d", line);
     // Optional: points with tooltips
     g.selectAll("circle")
       .data(data)
@@ -77,7 +79,7 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
       .attr("cx", (d) => x(parseDate(d[xKey])))
       .attr("cy", (d) => y(Number(d[yKey]) || 0))
       .attr("r", 2)
-      .attr("fill", "#2563EB")
+      .attr("fill", accent)
       .append("title")
       .text((d) => `${String(d[xKey])}: ${Number(d[yKey]) || 0}`);
   },
@@ -99,7 +101,11 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
       .domain([0, d3.max(data, (d) => Number(d[yKey]) || 0) ?? 0])
       .nice()
       .range([innerH, 0]);
-    const color = d3.scaleOrdinal<string>().domain(subGroups).range(d3.schemeTableau10 as any);
+    const accent = String((config.options as any)?.accent ?? "#2563EB");
+    const color = d3
+      .scaleOrdinal<string>()
+      .domain(subGroups)
+      .range((d3.schemeTableau10 as any).map((c: string, i: number) => (i === 0 ? accent : c)));
     g.append("g").attr("transform", `translate(0,${innerH})`).call(d3.axisBottom(x0).tickSizeOuter(0));
     g.append("g").call(d3.axisLeft(y));
     for (const [cat, rows] of groups) {
@@ -117,22 +123,24 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
       gr.append("title").text((d) => `${cat} • ${String(d[groupKey])}: ${Number(d[yKey]) || 0}`);
     }
     // Legend with toggle
-    const legend = svg.append("g").attr("transform", `translate(${width - 120},${16})`);
-    subGroups.forEach((s, i) => {
-      const yPos = i * 18;
-      const entry = legend.append("g").attr("transform", `translate(0,${yPos})`).style("cursor", "pointer");
-      entry.append("rect").attr("width", 12).attr("height", 12).attr("fill", color(s));
-      entry.append("text").attr("x", 16).attr("y", 10).attr("font-size", 12).text(s);
-      let visible = true;
-      entry.on("click", () => {
-        visible = !visible;
-        entry.select("rect").attr("opacity", visible ? 1 : 0.3);
-        // Toggle all bars of this subgroup
-        g.selectAll("rect")
-          .filter((d: any) => String(d[groupKey]) === s)
-          .attr("opacity", visible ? 1 : 0.15);
+    if ((config.options as any)?.legend !== false) {
+      const legend = svg.append("g").attr("transform", `translate(${width - 120},${16})`);
+      subGroups.forEach((s, i) => {
+        const yPos = i * 18;
+        const entry = legend.append("g").attr("transform", `translate(0,${yPos})`).style("cursor", "pointer");
+        entry.append("rect").attr("width", 12).attr("height", 12).attr("fill", color(s));
+        entry.append("text").attr("x", 16).attr("y", 10).attr("font-size", 12).text(s);
+        let visible = true;
+        entry.on("click", () => {
+          visible = !visible;
+          entry.select("rect").attr("opacity", visible ? 1 : 0.3);
+          // Toggle all bars of this subgroup
+          g.selectAll("rect")
+            .filter((d: any) => String(d[groupKey]) === s)
+            .attr("opacity", visible ? 1 : 0.15);
+        });
       });
-    });
+    }
   },
   "stacked-bar"(svg, data, config, size) {
     const { width, height } = size;
@@ -152,7 +160,11 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
       ] as [number, number])
       .nice()
       .range([innerH, 0]);
-    const color = d3.scaleOrdinal<string>().domain(ySeries).range(d3.schemeTableau10 as any);
+    const accent = String((config.options as any)?.accent ?? "#2563EB");
+    const color = d3
+      .scaleOrdinal<string>()
+      .domain(ySeries)
+      .range((d3.schemeTableau10 as any).map((c: string, i: number) => (i === 0 ? accent : c)));
     const stacked = d3.stack<Record<string, unknown>>().keys(ySeries)(data as any);
     g.append("g").attr("transform", `translate(0,${innerH})`).call(d3.axisBottom(x).tickSizeOuter(0));
     g.append("g").call(d3.axisLeft(y));
@@ -189,9 +201,13 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
       .domain(d3.extent(data, (d) => Number(d[yKey]) || 0) as [number, number])
       .nice()
       .range([innerH, 0]);
+    const accent = String((config.options as any)?.accent ?? "#2563EB");
     const color = colorKey
-      ? d3.scaleOrdinal<string>().domain(Array.from(new Set(data.map((d) => String(d[colorKey!]))))).range(d3.schemeTableau10 as any)
-      : () => "#2563EB";
+      ? d3
+          .scaleOrdinal<string>()
+          .domain(Array.from(new Set(data.map((d) => String(d[colorKey!])))))
+          .range((d3.schemeTableau10 as any).map((c: string, i: number) => (i === 0 ? accent : c)))
+      : () => accent;
     g.append("g").attr("transform", `translate(0,${innerH})`).call(d3.axisBottom(x));
     g.append("g").call(d3.axisLeft(y));
     const pts = g
@@ -205,7 +221,7 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
       .attr("opacity", 0.8);
     pts.append("title").text((d) => `${xKey}: ${Number(d[xKey]) || 0}, ${yKey}: ${Number(d[yKey]) || 0}`);
     // Legend for color categories
-    if (colorKey) {
+    if (colorKey && (config.options as any)?.legend !== false) {
       const cats = Array.from(new Set(data.map((d) => String(d[colorKey]))));
       const legend = svg.append("g").attr("transform", `translate(${width - 120},${16})`);
       cats.forEach((s, i) => {
@@ -235,10 +251,11 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
     const pie = d3.pie<Record<string, unknown>>().value((d) => Number(d[valueKey]) || 1);
     const arcs = pie(data);
     const arc = d3.arc<d3.PieArcDatum<Record<string, unknown>>>().innerRadius(0).outerRadius(radius);
+    const accent = String((config.options as any)?.accent ?? "#2563EB");
     const color = d3
       .scaleOrdinal<string>()
       .domain(data.map((d) => String(d[key])))
-      .range(d3.schemeTableau10 as any);
+      .range((d3.schemeTableau10 as any).map((c: string, i: number) => (i === 0 ? accent : c)));
     g
       .selectAll("path")
       .data(arcs)
@@ -261,6 +278,7 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
     const y = d3.scaleLinear().domain([0, d3.max(bins, (d) => d.length) ?? 0]).nice().range([innerH, 0]);
     g.append("g").attr("transform", `translate(0,${innerH})`).call(d3.axisBottom(x));
     g.append("g").call(d3.axisLeft(y));
+    const accent = String((config.options as any)?.accent ?? "#2563EB");
     g
       .selectAll("rect")
       .data(bins)
@@ -269,7 +287,7 @@ const registry: Partial<Record<ChartConfig["type"], Renderer>> = {
       .attr("y", (d) => y(d.length))
       .attr("width", (d) => Math.max(0, x(d.x1 ?? 0) - x(d.x0 ?? 0) - 1))
       .attr("height", (d) => innerH - y(d.length))
-      .attr("fill", "#2563EB");
+      .attr("fill", accent);
   },
 };
 
