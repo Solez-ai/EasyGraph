@@ -1,3 +1,8 @@
+/* /src/app/globals.css
+   Global styles and Tailwind setup for EasyGraph.
+   This exists to define base theme variables and app-wide CSS.
+   RELEVANT FILES: src/app/layout.tsx, src/lib/state/ThemeProvider.tsx, tailwind.config.(inline)
+*/
 @import "tailwindcss";
 
 :root {
